@@ -7,23 +7,6 @@ from sklearn.metrics.pairwise import cosine_similarity
 import random
 import os
 
-# -------------------- CONFIG --------------------
-MOVIES_CSV_PATH = '/Users/antoniogrotta/repositories/llm_recommendation/exercise/data/movielens/movies.csv'
-RATINGS_CSV_PATH = '/Users/antoniogrotta/repositories/llm_recommendation/exercise/data/movielens/ratings.csv'
-MODEL_PATH = '../saved_files/lstm_rec_sys_reduced_data.h5'
-SIM_MATRIX_SAVE_PATH = 'saved_files/genre_similarity_matrix.npy'
-
-SEQ_LENGTH = 10
-TOP_K = 10
-STEPS = 5
-BETA = 1
-TEMPERATURE = 0.2
-FEEDBACK_RANGE = (-1, 1)
-SEED = 42
-
-random.seed(SEED)
-np.random.seed(SEED)
-
 # -------------------- SIMILARITY MATRIX --------------------
 def build_genre_cosine_similarity_matrix(movies_csv_path, num_movies):
     movies_df = pd.read_csv(movies_csv_path)
@@ -103,17 +86,33 @@ def autoregressive_validation(model, full_sequences, sim_matrix, seq_length=10, 
     return top_k_hits / total, feedback_hits / total
 
 
+# -------------------- CONFIG --------------------
+MOVIES_CSV_PATH = '../data/movielens/movies.csv'
+RATINGS_CSV_PATH = '../data/movielens/ratings.csv'
+# MODEL_PATH = '../saved_files/lstm_rec_sys_reduced_data.h5'
+MODEL_PATH = '../saved_files/rec_sys_reduced_data.h5'
+SIM_MATRIX_SAVE_PATH = '../saved_files/genre_similarity_matrix.npy'
+
+SEQ_LENGTH = 10
+TOP_K = 10
+STEPS = 5
+BETA = 1
+TEMPERATURE = 0.2
+FEEDBACK_RANGE = (-1, 1)
+SEED = 42
+
+random.seed(SEED)
+np.random.seed(SEED)
+
 # -------------------- MAIN --------------------
 print("Loading trained model...")
 model = load_model(MODEL_PATH)
-num_movies = model.output_shape[-1]
 
 # print("Building similarity matrix...")
-# sim_matrix = build_genre_cosine_similarity_matrix(MOVIES_CSV_PATH, num_movies)
+# sim_matrix =build_genre_cosine_similarity_matrix(MOVIES_CSV_PATH, num_movies)
 # np.save(SIM_MATRIX_SAVE_PATH, sim_matrix)
 # print(f"Similarity matrix saved to: {SIM_MATRIX_SAVE_PATH}")
-data = np.load('../saved_files/genre_similarity_matrix.npz')
-sim_matrix = data['sim_matrix']
+sim_matrix = np.load('../saved_files/genre_similarity_matrix.npy')
 
 print("Loading and processing ratings...")
 ratings = pd.read_csv(RATINGS_CSV_PATH)
@@ -124,6 +123,10 @@ top_users = ratings['userId'].value_counts().head(1000).index
 ratings = ratings[ratings['userId'].isin(top_users)]
 top_movies = ratings['movieId'].value_counts().head(100).index
 ratings = ratings[ratings['movieId'].isin(top_movies)]
+
+ratings['userId'],  user_index  = pd.factorize(ratings['userId'])
+ratings['movieId'], movie_index = pd.factorize(ratings['movieId'])
+num_users, num_movies = len(user_index), len(movie_index)   # TO DO: CHECK THE ID MOVIE MAPPING (MUST BE THE SAME OF TRAINING)
 
 # Rebuild full movie sequences per user
 user_groups = ratings.groupby('userId')['movieId'].apply(list)
@@ -144,5 +147,5 @@ topk_acc, feedback_acc = autoregressive_validation(
     top_k=TOP_K
 )
 
-print(f"\n🎯 Autoregressive Top-{TOP_K} Accuracy: {topk_acc:.4f}")
-print(f"✅ Autoregressive Feedback Accuracy: {feedback_acc:.4f}")
+print(f"\n🎯 Top-{TOP_K} Accuracy: {topk_acc:.4f}")
+print(f"✅ Feedback Accuracy: {feedback_acc:.4f}")

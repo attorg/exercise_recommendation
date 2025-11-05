@@ -22,25 +22,29 @@ def recommend_next_movies(model, user_id, recent_movie_seq, top_k=5):
 
 
 seq_length = 10
-window = 3
 movie_embedding_dim = 64
-user_embedding_dim = 64
-hidden_dim = 64
+user_embedding_dim = 640
+hidden_dim = 128
 batch_size = 32
-num_epochs = 20
+num_epochs = 10
 learning_rate = 0.001
 
-ratings = pd.read_csv('/Users/antoniogrotta/repositories/llm_recommendation/exercise/data/movielens/ratings.csv')
+ratings = pd.read_csv('../data/movielens/ratings.csv')
 ratings = ratings.sort_values(['userId', 'timestamp'])
 
-top_users = ratings['userId'].value_counts().head(1000).index
+num_users = 1000
+num_movies = 100
+
+top_users = ratings['userId'].value_counts().head(num_users).index
 ratings = ratings[ratings['userId'].isin(top_users)]
 
-top_movies = ratings['movieId'].value_counts().head(100).index
+top_movies = ratings['movieId'].value_counts().head(num_movies).index
 ratings = ratings[ratings['movieId'].isin(top_movies)]
 
-num_users = ratings['userId'].max() + 1
-num_movies = ratings['movieId'].max() + 1
+ratings['userId'],  user_index  = pd.factorize(ratings['userId'])
+ratings['movieId'], movie_index = pd.factorize(ratings['movieId'])
+num_users, num_movies = len(user_index), len(movie_index)
+
 
 user_groups = ratings.groupby('userId')['movieId'].apply(list)
 
@@ -54,7 +58,7 @@ for user, movie_list in user_groups.items():
         sequences.append((user, seq, target))
 
 if len(sequences) == 0:
-    raise ValueError("Nessuna sequenza generata: riduci meno il dataset o abbassa seq_length.")
+    raise ValueError("No sequence generated.")
 
 random.shuffle(sequences)
 split_idx = int(0.8 * len(sequences))
@@ -96,11 +100,11 @@ movie_embedding = Embedding(input_dim=num_movies,
 # lstm_out = Dropout(0.3)(lstm_out)
 
 lstm_out = LSTM(hidden_dim)(movie_embedding)
-lstm_out = Dropout(0.5)(lstm_out)
+lstm_out = Dropout(0.3)(lstm_out)
 
 combined = Concatenate()([user_embedding_flat, lstm_out])
 dense_hidden = Dense(hidden_dim, activation='relu')(combined)
-dense_hidden = Dropout(0.5)(dense_hidden)
+dense_hidden = Dropout(0.3)(dense_hidden)
 
 output = Dense(num_movies, activation='softmax')(dense_hidden)
 # output = Dense(num_movies, activation='softmax')(combined)
@@ -120,10 +124,6 @@ model.compile(
 
 model.summary()
 
-# from tensorflow.keras.models import load_model
-
-# model = load_model('saved_files/lstm_rec_sys_reduced_data.h5')
-
 
 history = model.fit(
     train_dataset,
@@ -131,9 +131,8 @@ history = model.fit(
     validation_data=val_dataset
 )
 
-# model.save('saved_files/lstm_rec_sys_reduced_data.h5')
-model.save('saved_files/lstm_rec_sys_reduced_data_window3.h5')
-
+# model.save('../saved_files/lstm_rec_sys_reduced_data.h5')
+model.save('../saved_files/rec_sys_reduced_data.h5')
 
 val_loss, top1, top5, top10 = model.evaluate(val_dataset)
 print(f"Validation Loss: {val_loss:.4f}")
